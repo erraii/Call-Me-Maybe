@@ -150,11 +150,18 @@ def generate_arguments(
             if not isinstance(value, str):
                 raise ValueError(f"Parameter {name!r} is not a string.")
 
-        else:
+        elif parameter_type == "number":
             if type(value) not in (int, float):
                 raise ValueError(f"Parameter {name!r} is not a number.")
 
-            if isinstance(value, float) and not math.isfinite(value):
+            try:
+                value = float(value)
+            except OverflowError as error:
+                raise ValueError(
+                    f"Parameter {name!r} is outside the supported float range."
+                ) from error
+
+            if not math.isfinite(value):
                 raise ValueError(
                     f"Parameter {name!r} is outside the supported float range."
                 )
