@@ -1,14 +1,29 @@
+"""Run the constrained function-calling pipeline."""
+
+import argparse
 import json
 import sys
 from pathlib import Path
-from pydantic import ValidationError
 from src.validation import validate_prompts, validate_functions
 from src.function_catalog import find_function
 from src.file_io import read_json
 
 
-def main() -> None:
-    """Run the application."""
+def main() -> int:
+    """Validate CLI inputs, generate calls, and return an exit status."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--functions_definition", type=Path,
+        default=Path("data/input/functions_definition.json"),
+    )
+    parser.add_argument(
+        "--input", type=Path,
+        default=Path("data/input/function_calling_tests.json"),
+    )
+    parser.add_argument(
+        "--output", type=Path, default=Path("data/output/function_calls.json"),
+    )
+    args = parser.parse_args()
     print(
         "\n"
         "  ┌──────────────────────────────────────────┐\n"
@@ -16,11 +31,9 @@ def main() -> None:
         "  │     Natural language → Function calls    │\n"
         "  └──────────────────────────────────────────┘\n"
     )
-    """Run the Call Me Maybe function-calling pipeline."""
-    """Read requests and write the generated calls as a JSON array."""
-    functions_path = Path("data/input/functions_definition.json")
-    prompts_path = Path("data/input/function_calling_tests.json")
-    output_path = Path("data/output/function_calls.json")
+    functions_path = args.functions_definition
+    prompts_path = args.input
+    output_path = args.output
 
     try:
         functions = validate_functions(read_json(functions_path))
@@ -32,6 +45,12 @@ def main() -> None:
         function_names = [function.name for function in functions]
         if any(not name or not name.isascii() for name in function_names):
             raise ValueError("Function names must be non-empty ASCII.")
+
+        if not requests:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_text("[]\n", encoding="utf-8")
+            print(f"Wrote 0 results to {output_path}.")
+            return 0
 
         # Load the model only after validating both input files.
         from llm_sdk import Small_LLM_Model
@@ -145,6 +164,10 @@ def main() -> None:
     except (OSError, ValueError, RuntimeError, ImportError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
+
+    except KeyboardInterrupt:
+        print("Error: Generation interrupted.", file=sys.stderr)
+        return 130
 
     print(f"Wrote {len(results)} results to {output_path}.")
     return 0

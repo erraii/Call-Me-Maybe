@@ -66,4 +66,8 @@ def validate_functions(data: object) -> list[FunctionDefinition]:
             does not match the expected schema.
     """
     adapter = TypeAdapter(list[FunctionDefinition])
-    return adapter.validate_python(data, strict=True)
+    functions = adapter.validate_python(data, strict=True)
+    names = [function.name for function in functions]
+    if len(names) != len(set(names)):
+        raise ValueError("Function names must be unique.")
+    return functions

@@ -1,9 +1,14 @@
-"""Generate JSON argument objects with numeric values."""
+"""Generate constrained JSON objects with primitive argument values."""
+
+from __future__ import annotations
 
 import json
 import math
 
-from llm_sdk import Small_LLM_Model
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from llm_sdk import Small_LLM_Model
 
 from src.argument_object import check_argument_object
 from src.validation import FunctionDefinition
@@ -14,8 +19,8 @@ def generate_arguments(
     request: str,
     function: FunctionDefinition,
     token_texts: dict[int, str],
-) -> dict[str, int | float | str]:
-    """Generate a constrained JSON object with number/string arguments.
+) -> dict[str, int | float | str | bool]:
+    """Generate a constrained JSON object with primitive arguments.
 
     Raises:
         ValueError: If the schema is unsupported, generation fails,
@@ -28,11 +33,12 @@ def generate_arguments(
     }
 
     if any(
-        parameter_type not in ("number", "integer", "string")
+        parameter_type not in ("number", "integer", "string", "boolean")
         for parameter_type in parameters.values()
     ):
         raise ValueError(
-            "Only number, integer and string parameters are supported."
+            "Only number, integer, string and boolean parameters "
+            "are supported."
         )
 
     definition_json = json.dumps(
@@ -101,7 +107,6 @@ def generate_arguments(
         if complete:
             break
 
-        logits = model.get_logits_from_input_ids(input_ids)
         allowed_ids: list[int] = []
 
         for token_id, token_text in token_texts.items():
@@ -118,10 +123,15 @@ def generate_arguments(
                 f"No valid continuation for {current_text!r}"
             )
 
-        next_id = max(
-            allowed_ids,
-            key=lambda token_id: logits[token_id],
-        )
+        # A single permitted token needs no scoring: masking fixes the choice.
+        if len(allowed_ids) == 1:
+            next_id = allowed_ids[0]
+        else:
+            logits = model.get_logits_from_input_ids(input_ids)
+            next_id = max(
+                allowed_ids,
+                key=lambda token_id: logits[token_id],
+            )
 
         input_ids.append(next_id)
         generated_ids.append(next_id)
@@ -141,7 +151,7 @@ def generate_arguments(
 
     # Syntax is checked above; parse and verify the resulting values too.
     parsed = json.loads(text)
-    arguments: dict[str, int | float | str] = {}
+    arguments: dict[str, int | float | str | bool] = {}
 
     for name, parameter_type in parameters.items():
         value = parsed[name]
@@ -166,9 +176,13 @@ def generate_arguments(
                     f"Parameter {name!r} is outside the supported float range."
                 )
 
-        elif parameter_type == "integer":    
+        elif parameter_type == "integer":
             if type(value) is not int:
                 raise ValueError(f"Parameter {name!r} is not an integer.")
+
+        elif parameter_type == "boolean":
+            if type(value) is not bool:
+                raise ValueError(f"Parameter {name!r} is not a boolean.")
 
         arguments[name] = value
 

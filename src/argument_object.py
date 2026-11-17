@@ -1,6 +1,7 @@
-"""Validate JSON argument objects with number and string parameters."""
+"""Validate JSON argument objects with primitive parameters."""
 
 import json
+from functools import lru_cache
 
 from src.number_object import (
     COMPLETE_NUMBER_STATES,
@@ -8,6 +9,12 @@ from src.number_object import (
     number_transition,
 )
 from src.string_value import string_transition
+
+
+@lru_cache(maxsize=512)
+def quoted_parameter(name: str) -> str:
+    """Reuse the fixed JSON spelling of parameter names."""
+    return json.dumps(name, ensure_ascii=True)
 
 
 def check_argument_object(
@@ -27,10 +34,10 @@ def check_argument_object(
         ValueError: If a parameter has an unsupported type.
     """
     if any(
-        parameter_type not in ("number", "string", "integer")
+        parameter_type not in ("number", "string", "integer", "boolean")
         for parameter_type in parameters.values()
     ):
-        raise ValueError("Only number and string parameters are supported.")
+        raise ValueError("Unsupported argument type.")
 
     position = 0
 
@@ -92,6 +99,16 @@ def check_argument_object(
 
         return "complete"
 
+    def consume_boolean() -> str:
+        """Consume exactly true or false, including an unfinished prefix."""
+        if position == len(text):
+            return "partial"
+        if text[position] == "t":
+            return consume_literal("true")
+        if text[position] == "f":
+            return consume_literal("false")
+        return "invalid"
+
     def consume_string() -> str:
         """Read through the closing quote using JSON escape rules."""
         nonlocal position
@@ -129,7 +146,7 @@ def check_argument_object(
                 return status == "partial", False
 
         skip_whitespace()
-        status = consume_literal(json.dumps(name, ensure_ascii=True))
+        status = consume_literal(quoted_parameter(name))
 
         if status != "complete":
             return status == "partial", False
@@ -145,6 +162,8 @@ def check_argument_object(
         # Select value rules from the declared parameter type.
         if parameter_type in ("number", "integer"):
             status = consume_number(integer_only=parameter_type == "integer")
+        elif parameter_type == "boolean":
+            status = consume_boolean()
         else:
             status = consume_string()
 
