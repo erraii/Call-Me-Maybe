@@ -1,0 +1,4 @@
+[flake8]
+# External SDK and evaluator are supplied code, not student source.
+exclude = .git,.venv,venv,__pycache__,.mypy_cache,llm_sdk,moulinette
+max-line-length = 79
