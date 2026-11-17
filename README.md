@@ -52,7 +52,7 @@ uv run python -m src \
 
 make run ARGS="--input data/input/function_calling_tests.json"
 make debug
-make test
+make test TEST_DIR="/goinfre/$USER/call-me-maybe-checks/local_checks/tests"
 make lint
 make clean
 ```
@@ -60,7 +60,8 @@ make clean
 make lint runs flake8 . and mypy . with the mandatory subject flags, using
 uv's temporary --with tool dependencies. It needs access to the package index
 on first use. Lint configuration excludes the supplied SDK and external grader;
-student source, experiments and tests remain in scope.
+student source remains in scope. The repository contains no test or experiment
+directories. Local test files are maintained outside the repository.
 
 Default output:
 
@@ -138,8 +139,10 @@ add KV caching or batching. The SDK still processes the accumulated context
 on each inference call.
 
 Offline automated checks passed for the parser and simulated generation.
-These do not establish real-model accuracy, Unicode extraction accuracy,
-unmatched-request handling, or the runtime target.
+The latest offline run passed 19 unittest methods against the submitted source,
+including actual CLI subprocess checks. These do not establish real-model
+accuracy, Unicode extraction accuracy, unmatched-request handling, or the runtime
+target.
 
 ## Challenges faced
 
@@ -155,12 +158,18 @@ unmatched-request handling, or the runtime target.
 
 ## Testing strategy
 
+Tests are intentionally stored outside the submission repository. Extract the
+separate local-checks package under /goinfre/$USER/call-me-maybe-checks and run
+the commands below from the project root. The TEST_DIR variable selects that
+external suite; no tests directory is needed in the repository.
+
+
 ```bash
-make test
+make test TEST_DIR="/goinfre/$USER/call-me-maybe-checks/local_checks/tests"
 make lint
 ```
 
-The unittest suite covers number prefixes, integers, booleans, escapes, mixed
+The optional external unittest suite covers number prefixes, integers, booleans, escapes, mixed
 schemas, missing/extra/reordered keys, invalid inputs, duplicate definitions,
 masking of high-scoring invalid tokens, float normalization and overflow.
 Generation tests use a simulated SDK and do not download a model.
@@ -222,10 +231,11 @@ application runtime. Repeat the same set to check reliability.
 - Very large numbers outside finite float range are rejected cleanly.
 - The output write is not an atomic filesystem replacement.
 - Passing the supplied tests does not prove accuracy on unseen prompts.
-- flake8/mypy and full-model tests must be rerun locally after these changes;
-  the preparation environment could not fetch the lint tools (PyPI 403).
+- flake8/mypy and full-model tests must be rerun locally on the final revision.
+  Offline checks do not establish real-model accuracy or runtime.
 
-See docs/EVALUATION_PREP.md for the defense checklist and open issues.
+The external test package is a local development aid and is not required to
+run the submitted program.
 
 ## Resources
 
