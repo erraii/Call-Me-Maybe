@@ -27,7 +27,7 @@ def generate_arguments(
             or a numeric value cannot be represented safely.
     """
 
-    parameters = {
+    parameters: dict[str, str] = {
         name: definition.type
         for name, definition in function.parameters.items()
     }
@@ -83,6 +83,10 @@ def generate_arguments(
         "with '|'.\n"
         'Arguments: {"source": "red,blue;green", '
         '"pattern": "[,;]", "replacement": "|"}\n'
+        "\n"
+        'Parameters: {"text": "string"}\n'
+        "Request: Reverse the string 'She said \"goodbye\"'.\n"
+        'Arguments: {"text": "She said \\"goodbye\\""}\n'
         "<|im_end|>\n"
         "<|im_start|>user\n"
         f"Function definition: {definition_json}\n"
