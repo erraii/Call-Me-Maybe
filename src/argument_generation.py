@@ -28,11 +28,11 @@ def generate_arguments(
     }
 
     if any(
-        parameter_type not in ("number", "string")
+        parameter_type not in ("number", "integer", "string")
         for parameter_type in parameters.values()
     ):
         raise ValueError(
-            "This experiment supports number and string parameters only."
+            "Only number, integer and string parameters are supported."
         )
 
     definition_json = json.dumps(
@@ -165,6 +165,10 @@ def generate_arguments(
                 raise ValueError(
                     f"Parameter {name!r} is outside the supported float range."
                 )
+
+        elif parameter_type == "integer":    
+            if type(value) is not int:
+                raise ValueError(f"Parameter {name!r} is not an integer.")
 
         arguments[name] = value
 

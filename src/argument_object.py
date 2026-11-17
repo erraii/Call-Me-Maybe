@@ -27,7 +27,7 @@ def check_argument_object(
         ValueError: If a parameter has an unsupported type.
     """
     if any(
-        parameter_type not in ("number", "string")
+        parameter_type not in ("number", "string", "integer")
         for parameter_type in parameters.values()
     ):
         raise ValueError("Only number and string parameters are supported.")
@@ -59,7 +59,7 @@ def check_argument_object(
 
         return "complete"
 
-    def consume_number() -> str:
+    def consume_number(*, integer_only: bool = False) -> str:
         """Read a number, leaving its separator unconsumed."""
         nonlocal position
 
@@ -70,6 +70,9 @@ def check_argument_object(
 
             if character in JSON_WHITESPACE or character in ",}":
                 break
+
+            if integer_only and character in ".eE":
+                return "invalid"
 
             next_state = number_transition(state, character)
 
@@ -140,8 +143,8 @@ def check_argument_object(
         skip_whitespace()
 
         # Select value rules from the declared parameter type.
-        if parameter_type == "number":
-            status = consume_number()
+        if parameter_type in ("number", "integer"):
+            status = consume_number(integer_only=parameter_type == "integer")
         else:
             status = consume_string()
 
